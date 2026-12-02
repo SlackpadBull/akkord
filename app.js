@@ -135,9 +135,11 @@ const revisionSelectionView = document.getElementById('revisionSelectionView')
 const revisionSelectionTableWrapper = document.getElementById('revisionSelectionTableWrapper')
 const revisionWorkView = document.getElementById('revisionWorkView')
 const revisionSelectionActions = document.getElementById('revisionSelectionActions')
+const revisionSelectionHeaderActions = document.getElementById('revisionSelectionHeaderActions')
 const revisionWorkActions = document.getElementById('revisionWorkActions')
 const revisionTitle = document.getElementById('revisionTitle')
 const revisionStartBtn = document.getElementById('revisionStartBtn')
+const revisionSelectAllBtn = document.getElementById('revisionSelectAllBtn')
 const revisionChooseBtn = document.getElementById('revisionChooseBtn')
 const revisionSelectionEmptyMessage = document.getElementById('revisionSelectionEmptyMessage')
 const revisionTableWrapper = document.getElementById('revisionTableWrapper')
@@ -586,6 +588,16 @@ centralTab.addEventListener('click', () => selectResultsTab('central'))
 restockTab.addEventListener('click', () => selectResultsTab('restock'))
 allStockTab.addEventListener('click', () => selectResultsTab('all-stock'))
 revisionTab.addEventListener('click', () => selectResultsTab('revision'))
+revisionSelectAllBtn.addEventListener('click', () => {
+    const products = [...revisionResults]
+    const allSelected =
+        products.length > 0 && products.every(product => selectedRevisionBarcodes.has(normalizeBarcode(product.barcode)))
+    selectedRevisionBarcodes = allSelected
+        ? new Set()
+        : new Set(products.map(product => normalizeBarcode(product.barcode)))
+    revisionSelectionAnchor = ''
+    renderRevisionSelectionTable()
+})
 revisionStartBtn.addEventListener('click', () => {
     if (selectedRevisionBarcodes.size === 0) return
     revisionMode = 'work'
@@ -593,6 +605,7 @@ revisionStartBtn.addEventListener('click', () => {
     revisionSelectionView.hidden = true
     revisionWorkView.hidden = false
     revisionSelectionActions.hidden = true
+    revisionSelectionHeaderActions.hidden = true
     revisionWorkActions.hidden = false
     revisionChooseBtn.hidden = false
     revisionMessage.textContent = ''
@@ -605,6 +618,7 @@ revisionChooseBtn.addEventListener('click', () => {
     revisionSelectionView.hidden = false
     revisionWorkView.hidden = true
     revisionSelectionActions.hidden = false
+    revisionSelectionHeaderActions.hidden = false
     revisionWorkActions.hidden = true
     revisionChooseBtn.hidden = true
     revisionRepeatHintBarcode = ''
@@ -1091,6 +1105,7 @@ function renderResults() {
         revisionSelectionView.hidden = !isSelectingRevisionItems
         revisionWorkView.hidden = isSelectingRevisionItems
         revisionSelectionActions.hidden = !isSelectingRevisionItems
+        revisionSelectionHeaderActions.hidden = !isSelectingRevisionItems
         revisionWorkActions.hidden = isSelectingRevisionItems
         revisionChooseBtn.hidden = isSelectingRevisionItems
         if (isSelectingRevisionItems) {
@@ -1592,8 +1607,13 @@ function scanRevisionBarcode(value) {
         return
     }
 
+    markRevisionProductScanned(product, true)
+}
+
+function markRevisionProductScanned(product, showRepeatHint = false) {
+    const barcode = normalizeBarcode(product.barcode)
     selectedRevisionBarcode = barcode
-    revisionRepeatHintBarcode = product.isScanned ? barcode : ''
+    revisionRepeatHintBarcode = showRepeatHint && product.isScanned ? barcode : ''
     if (!product.isScanned) {
         product.factQuantity = String(parseStock(product.storeStock) ?? 0)
     }
@@ -1695,6 +1715,12 @@ function renderRevisionSelectionTable() {
     }
 
     revisionStartBtn.disabled = selectedRevisionBarcodes.size === 0
+    const allProductsSelected =
+        products.length > 0 &&
+        products.every(product => selectedRevisionBarcodes.has(normalizeBarcode(product.barcode)))
+    revisionSelectAllBtn.disabled = products.length === 0
+    revisionSelectAllBtn.textContent = allProductsSelected ? 'Снять выделение' : 'Выбрать всё'
+    revisionSelectAllBtn.setAttribute('aria-pressed', String(allProductsSelected))
     revisionSelectionEmptyMessage.hidden = products.length !== 0
     revisionTab.textContent = 'Ревизия'
 }
@@ -1760,9 +1786,17 @@ function addRevisionFactCell(row, product) {
         button.type = 'button'
         button.className = 'transfer-quantity-button'
         button.textContent = label
-        button.disabled = !product.isScanned
+        button.disabled = !product.isScanned && delta < 0
         button.setAttribute('aria-label', `${accessibleLabel}: ${product.name}`)
         button.addEventListener('click', () => {
+            if (!product.isScanned && delta > 0) {
+                markRevisionProductScanned(product)
+                Array.from(revisionBody.rows)
+                    .find(row => row.dataset.barcode === normalizeBarcode(product.barcode))
+                    ?.querySelector('input')
+                    ?.focus({ preventScroll: true })
+                return
+            }
             const currentQuantity = parseStock(factInput.value) ?? 0
             if (delta < 0 && currentQuantity === 0) {
                 product.zeroFactDecrementCount = (product.zeroFactDecrementCount ?? 0) + 1

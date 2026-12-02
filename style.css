@@ -799,6 +799,7 @@ body.has-results .amount-result:empty {
 }
 
 .revision-table-wrapper:focus,
+#revisionSelectionTableWrapper:focus,
 #allStockTableWrapper:focus {
     border-color: #5b5cf6;
     outline: none;
