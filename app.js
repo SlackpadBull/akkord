@@ -143,6 +143,7 @@ const revisionTitle = document.getElementById('revisionTitle')
 const revisionStartBtn = document.getElementById('revisionStartBtn')
 const revisionSelectAllBtn = document.getElementById('revisionSelectAllBtn')
 const revisionChooseBtn = document.getElementById('revisionChooseBtn')
+const revisionSpeechSettings = document.getElementById('revisionSpeechSettings')
 const revisionSelectionEmptyMessage = document.getElementById('revisionSelectionEmptyMessage')
 const revisionTableWrapper = document.getElementById('revisionTableWrapper')
 const revisionMessage = document.getElementById('revisionMessage')
@@ -202,6 +203,7 @@ let speechEngineWarming = false
 let pendingScannedProductSpeech = null
 let speechSequenceId = 0
 let speechSequenceTimeout
+let speechFields = { quantity: true, name: true, price: true }
 
 function formatGroupedDigits(digits) {
     return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
@@ -270,6 +272,130 @@ function schedulePageScrollbarUpdate() {
     scrollbarUpdateScheduled = true
     requestAnimationFrame(updatePageScrollbar)
 }
+
+const resultsTabs = document.querySelector('.results-tabs')
+const stickyTableCover = document.createElement('div')
+const stickyTableHeader = document.createElement('div')
+const stickyTable = document.createElement('table')
+stickyTableCover.className = 'sticky-table-cover'
+stickyTableCover.hidden = true
+stickyTableHeader.className = 'sticky-table-heading'
+stickyTableHeader.setAttribute('aria-hidden', 'true')
+stickyTableHeader.hidden = true
+stickyTableHeader.appendChild(stickyTable)
+document.body.appendChild(stickyTableCover)
+document.body.appendChild(stickyTableHeader)
+
+let stickyHeaderSource = null
+let stickyHeaderSourceHead = null
+let stickyHeaderSignature = ''
+let stickyHeaderUpdateScheduled = false
+
+function updateStickyTableHeader() {
+    stickyHeaderUpdateScheduled = false
+    const tabsRect = resultsTabs.getBoundingClientRect()
+    if (tabsRect.height === 0) {
+        stickyTableCover.hidden = true
+        stickyTableHeader.hidden = true
+        stickyHeaderSourceHead?.classList.remove('is-covered-by-sticky-header')
+        stickyHeaderSource = null
+        stickyHeaderSourceHead = null
+        return
+    }
+
+    const stickyTop = tabsRect.bottom + 8
+    let activeWrapper = null
+    let activeTable = null
+    let activeHead = null
+    let activeWrapperRect = null
+    let activeHeaderHeight = 0
+
+    for (const wrapper of document.querySelectorAll('.table-wrapper')) {
+        const table = wrapper.querySelector('table')
+        const head = table?.querySelector('thead')
+        if (!table || !head) continue
+
+        const wrapperRect = wrapper.getBoundingClientRect()
+        const headRect = head.getBoundingClientRect()
+        if (wrapperRect.height > 0 && headRect.top < stickyTop && wrapperRect.bottom > stickyTop) {
+            activeWrapper = wrapper
+            activeTable = table
+            activeHead = head
+            activeWrapperRect = wrapperRect
+            activeHeaderHeight = headRect.height
+            break
+        }
+    }
+
+    if (!activeWrapper || !activeTable || !activeHead || !activeWrapperRect) {
+        stickyTableCover.hidden = true
+        stickyTableHeader.hidden = true
+        stickyHeaderSourceHead?.classList.remove('is-covered-by-sticky-header')
+        stickyHeaderSource = null
+        stickyHeaderSourceHead = null
+        return
+    }
+
+    if (stickyHeaderSourceHead !== activeHead) {
+        stickyHeaderSourceHead?.classList.remove('is-covered-by-sticky-header')
+        activeHead.classList.add('is-covered-by-sticky-header')
+        stickyHeaderSourceHead = activeHead
+    }
+
+    const sourceCells = Array.from(activeHead.querySelectorAll('th'))
+    const sourceWidths = sourceCells.map(cell => cell.getBoundingClientRect().width.toFixed(2))
+    const tableWidth = activeTable.scrollWidth
+    const sourceHeader = sourceCells
+        .map((cell, index) => `${cell.className}:${cell.textContent.trim()}:${sourceWidths[index]}`)
+        .join('|')
+    const signature = `${tableWidth}:${activeHeaderHeight}:${sourceHeader}`
+    if (stickyHeaderSource !== activeWrapper || stickyHeaderSignature !== signature) {
+        stickyTable.className = activeTable.className
+        stickyTable.style.width = `${tableWidth}px`
+        stickyTable.style.tableLayout = 'fixed'
+        const clonedHead = activeHead.cloneNode(true)
+        clonedHead.classList.remove('is-covered-by-sticky-header')
+        clonedHead.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'))
+        Array.from(clonedHead.querySelectorAll('th')).forEach((cell, index) => {
+            cell.style.width = `${sourceWidths[index]}px`
+        })
+        stickyTable.replaceChildren(clonedHead)
+        stickyHeaderSource = activeWrapper
+        stickyHeaderSignature = signature
+    }
+
+    stickyTableCover.hidden = false
+    stickyTableCover.style.top = `${tabsRect.bottom}px`
+    stickyTableCover.style.left = `${activeWrapperRect.left}px`
+    stickyTableCover.style.width = `${activeWrapperRect.width}px`
+    stickyTableCover.style.height = `${stickyTop + activeHeaderHeight - tabsRect.bottom}px`
+    stickyTableHeader.hidden = false
+    stickyTableHeader.style.top = `${stickyTop}px`
+    stickyTableHeader.style.left = `${activeWrapperRect.left}px`
+    stickyTableHeader.style.width = `${activeWrapperRect.width}px`
+    stickyTableHeader.style.height = `${activeHeaderHeight}px`
+    stickyTable.style.transform = `translateX(${-activeWrapper.scrollLeft}px)`
+}
+
+function scheduleStickyTableHeaderUpdate() {
+    if (stickyHeaderUpdateScheduled) return
+    stickyHeaderUpdateScheduled = true
+    requestAnimationFrame(updateStickyTableHeader)
+}
+
+window.addEventListener('scroll', scheduleStickyTableHeaderUpdate, { passive: true })
+window.addEventListener('resize', scheduleStickyTableHeaderUpdate)
+document.addEventListener('click', scheduleStickyTableHeaderUpdate)
+document.querySelectorAll('.table-wrapper').forEach(wrapper => {
+    wrapper.addEventListener('scroll', scheduleStickyTableHeaderUpdate, { passive: true })
+    new MutationObserver(scheduleStickyTableHeaderUpdate).observe(wrapper, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+    })
+    new ResizeObserver(scheduleStickyTableHeaderUpdate).observe(wrapper)
+})
+scheduleStickyTableHeaderUpdate()
 
 function scrollToScrollbarPosition(clientY) {
     const trackRect = pageScrollbar.getBoundingClientRect()
@@ -364,7 +490,6 @@ fileInput.addEventListener('change', async () => {
     selectedRevisionBarcode = ''
     revisionRepeatHintBarcode = ''
     revisionSortMode = 'default'
-    revisionSort.value = revisionSortMode
     stopResults = []
     activeList = 'central'
     transferView = 'items'
@@ -714,7 +839,6 @@ revisionContinueFile.addEventListener('change', async () => {
         selectedRevisionBarcode = ''
         revisionRepeatHintBarcode = ''
         revisionSortMode = 'default'
-        revisionSort.value = revisionSortMode
         revisionMessage.textContent = `Ревизия загружена из файла «${file.name}».`
         revisionMessage.classList.remove('is-error', 'is-warning')
         activeList = 'revision'
@@ -753,9 +877,26 @@ revisionChooseBtn.addEventListener('click', () => {
     renderRevisionSelectionTable()
     revisionSelectionTableWrapper.focus({ preventScroll: true })
 })
-revisionSort.addEventListener('change', () => {
-    revisionSortMode = revisionSort.value
+revisionSort.addEventListener('click', event => {
+    const option = event.target.closest('[data-sort]')
+    if (!option || !revisionSort.contains(option)) return
+    revisionSortMode = option.dataset.sort
     renderRevisionTable()
+})
+revisionSpeechSettings.addEventListener('click', event => {
+    const option = event.target.closest('[data-speech-field]')
+    if (!option || !revisionSpeechSettings.contains(option)) return
+
+    const field = option.dataset.speechField
+    speechFields[field] = !speechFields[field]
+    option.classList.toggle('is-active', speechFields[field])
+    option.setAttribute('aria-pressed', String(speechFields[field]))
+    if (!Object.values(speechFields).some(Boolean)) {
+        pendingScannedProductSpeech = null
+        speechSequenceId++
+        clearTimeout(speechSequenceTimeout)
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+    }
 })
 const revisionDragSelection = attachBarcodeDragSelection(
     revisionSelectionBody,
@@ -779,7 +920,11 @@ revisionSelectionBody.addEventListener('click', event => {
         barcode,
         event.shiftKey,
     )
+    const scrollX = window.scrollX
+    const scrollY = window.scrollY
     renderRevisionSelectionTable()
+    window.scrollTo(scrollX, scrollY)
+    requestAnimationFrame(() => window.scrollTo(scrollX, scrollY))
 })
 revisionTableWrapper.addEventListener('keydown', event => {
     if (event.target !== revisionTableWrapper) return
@@ -814,7 +959,11 @@ revisionBody.addEventListener('click', event => {
     const product = revisionResults.find(item => normalizeBarcode(item.barcode) === row.dataset.barcode)
     selectedRevisionBarcode = product?.isScanned ? row.dataset.barcode : ''
     revisionRepeatHintBarcode = ''
+    const scrollX = window.scrollX
+    const scrollY = window.scrollY
     renderRevisionTable()
+    window.scrollTo(scrollX, scrollY)
+    requestAnimationFrame(() => window.scrollTo(scrollX, scrollY))
 })
 revisionPanel.addEventListener('focusout', () => {
     window.setTimeout(() => {
@@ -822,7 +971,9 @@ revisionPanel.addEventListener('focusout', () => {
         if (
             activeList === 'revision' &&
             revisionMode === 'work' &&
-            !activeElement?.matches('.revision-fact, .transfer-quantity-button, .revision-sort, #revisionExportBtn')
+            !activeElement?.matches(
+                '.revision-fact, .transfer-quantity-button, .revision-sort-option, #revisionExportBtn',
+            )
         ) {
             revisionTableWrapper.focus({ preventScroll: true })
         }
@@ -1162,7 +1313,6 @@ function analyzeStock() {
     selectedRevisionBarcode = ''
     revisionRepeatHintBarcode = ''
     revisionSortMode = 'default'
-    revisionSort.value = revisionSortMode
 
     for (const product of [...results, ...stopResults, ...restockResults]) {
         const matchedAllStock = allStockResults.find(item => getProductKey(item) === getProductKey(product))
@@ -1676,6 +1826,7 @@ function hideScanNotFoundToast() {
 
 function speakScannedProduct(product) {
     if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return
+    if (!Object.values(speechFields).some(Boolean)) return
 
     if (!speechEngineReady) {
         pendingScannedProductSpeech = product
@@ -1688,17 +1839,22 @@ function speakScannedProduct(product) {
     const sequenceId = ++speechSequenceId
     const quantity = parseStock(product.storeStock) ?? 0
     const price = parsePrice(product.salePrice ?? product.price ?? '')
-    const phrases = [
-        `${numberToRussianWords(quantity)}`,
-        product.name,
-        price === null ? formatPrice(product.salePrice ?? product.price ?? '') : formatTengePrice(price),
-    ]
+    const phrases = []
+    if (speechFields.quantity) phrases.push({ text: `Количество ${numberToRussianWords(quantity)}`, rate: 4 })
+    if (speechFields.name) phrases.push({ text: product.name, rate: 6 })
+    if (speechFields.price) {
+        phrases.push({
+            text: price === null ? formatPrice(product.salePrice ?? product.price ?? '') : formatTengePrice(price),
+            rate: 6,
+        })
+    }
 
     const speakPhrase = index => {
         if (sequenceId !== speechSequenceId || index >= phrases.length) return
-        const utterance = new SpeechSynthesisUtterance(phrases[index])
+        const phrase = phrases[index]
+        const utterance = new SpeechSynthesisUtterance(phrase.text)
         utterance.lang = 'ru-RU'
-        utterance.rate = index === 0 ? 3 : 6
+        utterance.rate = phrase.rate
         utterance.onend = () => {
             if (sequenceId !== speechSequenceId) return
             speechSequenceTimeout = setTimeout(() => speakPhrase(index + 1), 0)
@@ -1720,7 +1876,7 @@ function formatTengePrice(price) {
     const tengeText = `${numberToRussianWords(tenge)} теньге`
     if (tiyn === 0) return `${sign}${tengeText}`
 
-    return `${sign}${tengeText} ${numberToRussianWords(tiyn)} тиын`
+    return `${sign}${tengeText} ${numberToRussianWords(tiyn)} тиин`
 }
 
 function numberToRussianWords(value) {
@@ -1814,6 +1970,7 @@ function getRussianNounForm(value, forms) {
 
 function warmUpSpeechEngine() {
     if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return
+    if (!Object.values(speechFields).some(Boolean)) return
     if (speechEngineReady || speechEngineWarming) return
 
     window.speechSynthesis.getVoices()
@@ -1874,6 +2031,8 @@ function scanRevisionBarcode(value) {
     if (!product) {
         selectedRevisionBarcode = ''
         revisionRepeatHintBarcode = ''
+        showScanNotFoundToast()
+        speakRevisionProductNotFound()
         const knownProduct = allStockResults.find(item => normalizeBarcode(item.barcode) === barcode)
         revisionMessage.textContent = knownProduct
             ? `Товара «${knownProduct.name}» нет в списке ревизии`
@@ -1884,11 +2043,26 @@ function scanRevisionBarcode(value) {
         return
     }
 
+    hideScanNotFoundToast()
     speakScannedProduct(product)
     markRevisionProductScanned(product, true)
 }
 
-function markRevisionProductScanned(product, showRepeatHint = false) {
+function speakRevisionProductNotFound() {
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return
+
+    pendingScannedProductSpeech = null
+    speechSequenceId++
+    clearTimeout(speechSequenceTimeout)
+    window.speechSynthesis.cancel()
+
+    const utterance = new SpeechSynthesisUtterance('Товар не найден')
+    utterance.lang = 'ru-RU'
+    utterance.rate = 4
+    window.speechSynthesis.speak(utterance)
+}
+
+function markRevisionProductScanned(product, showRepeatHint = false, scrollToProduct = true) {
     const barcode = normalizeBarcode(product.barcode)
     selectedRevisionBarcode = barcode
     revisionRepeatHintBarcode = showRepeatHint && product.isScanned ? barcode : ''
@@ -1900,11 +2074,18 @@ function markRevisionProductScanned(product, showRepeatHint = false) {
     revisionMessage.textContent = ''
     revisionMessage.classList.remove('is-error', 'is-warning')
     renderRevisionTable()
-    const selectedRow = revisionBody.querySelector('.all-stock-match')
-    selectedRow?.scrollIntoView({ block: 'center', inline: 'nearest' })
+    if (scrollToProduct) {
+        const selectedRow = revisionBody.querySelector('.all-stock-match')
+        selectedRow?.scrollIntoView({ block: 'center', inline: 'nearest' })
+    }
 }
 
 function renderRevisionTable() {
+    revisionSort.querySelectorAll('[data-sort]').forEach(option => {
+        const isSelected = option.dataset.sort === revisionSortMode
+        option.classList.toggle('is-active', isSelected)
+        option.setAttribute('aria-pressed', String(isSelected))
+    })
     revisionBody.replaceChildren()
     const selectedProducts = getSelectedRevisionResults()
     for (const product of getSortedRevisionResults()) {
@@ -2063,9 +2244,11 @@ function addRevisionFactCell(row, product) {
         button.className = 'transfer-quantity-button'
         button.textContent = label
         button.setAttribute('aria-label', `${accessibleLabel}: ${product.name}`)
+        button.disabled = delta < 0 && !product.isScanned
         button.addEventListener('click', () => {
+            if (delta < 0 && !product.isScanned) return
             if (!product.isScanned && delta > 0) {
-                markRevisionProductScanned(product)
+                markRevisionProductScanned(product, false, false)
                 revisionTableWrapper.focus({ preventScroll: true })
                 return
             }

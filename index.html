@@ -200,10 +200,10 @@
                             <p id="revisionMessage" class="revision-message" aria-live="polite"></p>
                         </div>
                         <div id="revisionSelectionHeaderActions" class="all-stock-actions">
-                            <button id="revisionSelectAllBtn" class="secondary-btn" type="button">Выбрать всё</button>
                             <button id="revisionContinueBtn" class="secondary-btn" type="button">
                                 Продолжить ревизию
                             </button>
+                            <button id="revisionSelectAllBtn" class="secondary-btn" type="button">Выбрать всё</button>
                             <input id="revisionContinueFile" type="file" accept=".xlsx,.xls" hidden />
                         </div>
                         <div id="revisionSelectionActions" class="revision-actions revision-selection-actions">
@@ -212,12 +212,46 @@
                             </button>
                         </div>
                         <div id="revisionWorkActions" class="revision-actions" hidden>
-                            <label class="revision-sort-label" for="revisionSort">Сортировка</label>
-                            <select id="revisionSort" class="revision-sort">
-                                <option value="default">По умолчанию</option>
-                                <option value="unscanned">Не отсканировано</option>
-                                <option value="different">Отличается</option>
-                            </select>
+                            <div class="revision-settings-group">
+                                <span class="revision-settings-label">Озвучка</span>
+                                <div id="revisionSpeechSettings" class="revision-sort" role="group" aria-label="Озвучка">
+                                    <button
+                                        type="button"
+                                        class="revision-sort-option revision-speech-option is-active"
+                                        data-speech-field="quantity"
+                                        aria-pressed="true">
+                                        <span class="revision-speech-toggle-check" aria-hidden="true">✓</span>Количество
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="revision-sort-option revision-speech-option is-active"
+                                        data-speech-field="name"
+                                        aria-pressed="true">
+                                        <span class="revision-speech-toggle-check" aria-hidden="true">✓</span>Название
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="revision-sort-option revision-speech-option is-active"
+                                        data-speech-field="price"
+                                        aria-pressed="true">
+                                        <span class="revision-speech-toggle-check" aria-hidden="true">✓</span>Цена
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="revision-settings-group">
+                                <span class="revision-settings-label">Сортировка</span>
+                                <div id="revisionSort" class="revision-sort" role="group" aria-label="Сортировка">
+                                    <button type="button" class="revision-sort-option is-active" data-sort="default" aria-pressed="true">
+                                        По умолчанию
+                                    </button>
+                                    <button type="button" class="revision-sort-option" data-sort="unscanned" aria-pressed="false">
+                                        Не отсканировано
+                                    </button>
+                                    <button type="button" class="revision-sort-option" data-sort="different" aria-pressed="false">
+                                        Отличается
+                                    </button>
+                                </div>
+                            </div>
                             <button id="revisionExportBtn" class="secondary-btn" disabled>Экспорт в Excel</button>
                         </div>
                     </div>

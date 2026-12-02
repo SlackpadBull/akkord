@@ -166,7 +166,7 @@ h2 {
 }
 
 button {
-    min-height: 44px;
+    min-height: 40px;
     padding: 0 18px;
     border: 0;
     border-radius: 8px;
@@ -228,7 +228,7 @@ button:disabled {
 }
 
 .print-position-cancel {
-    min-height: 36px;
+    min-height: 40px;
     padding: 0 10px;
     background: transparent;
     color: #626269;
@@ -256,7 +256,7 @@ button:disabled {
     z-index: 0;
     width: 100%;
     min-width: 0;
-    min-height: 48px;
+    min-height: 40px;
     padding: 6px 12px;
     border: 1px solid #d9d9d4;
     border-radius: 0;
@@ -676,7 +676,7 @@ body.has-results .amount-result:empty {
 
 .tab-button {
     flex: 0 0 auto;
-    min-height: 42px;
+    min-height: 40px;
     padding: 0 14px;
     border-radius: 6px 6px 0 0;
     background: transparent;
@@ -729,6 +729,22 @@ body.has-results .amount-result:empty {
     gap: 10px;
 }
 
+#revisionWorkActions {
+    align-items: flex-end;
+}
+
+.revision-settings-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.revision-settings-label {
+    color: #626269;
+    font-size: 12px;
+    line-height: 1;
+}
+
 .revision-actions[hidden] {
     display: none;
 }
@@ -747,7 +763,7 @@ body.has-results .amount-result:empty {
 
 .selection-action-button {
     min-width: 180px;
-    min-height: 48px;
+    min-height: 40px;
     border: 0;
     background: #5b5cf6;
     box-shadow: 0 3px 12px rgb(32 33 36 / 20%);
@@ -768,7 +784,7 @@ body.has-results .amount-result:empty {
 
 .revision-start-btn {
     min-width: 132px;
-    min-height: 48px;
+    min-height: 40px;
     border: 0;
     background: #5b5cf6;
     box-shadow: 0 3px 12px rgb(32 33 36 / 20%);
@@ -783,19 +799,68 @@ body.has-results .amount-result:empty {
     margin-top: -4px;
 }
 
-.revision-sort-label {
-    color: #626269;
-    font-size: 14px;
+.revision-sort {
+    display: flex;
+    flex: 0 1 auto;
 }
 
-.revision-sort {
+.revision-sort-option {
     min-height: 40px;
-    padding: 6px 10px;
+    padding: 0 12px;
     border: 1px solid #d9d9d4;
-    border-radius: 6px;
+    border-right: 0;
+    border-radius: 0;
+    background: #f3f3f1;
+    color: #34343b;
+    white-space: nowrap;
+}
+
+.revision-sort-option:first-child {
+    border-radius: 6px 0 0 6px;
+}
+
+.revision-sort-option:last-child {
+    border-right: 1px solid #d9d9d4;
+    border-radius: 0 6px 6px 0;
+}
+
+.revision-sort-option:hover:not(:disabled) {
+    background: #f3f3f7;
+}
+
+.revision-sort-option.is-active {
     background: #fff;
     color: #202124;
-    font: inherit;
+    font-weight: 700;
+}
+
+.revision-sort-option.is-active:hover:not(:disabled) {
+    background: #fff;
+}
+
+.revision-speech-toggle-check {
+    width: 12px;
+    margin-right: 4px;
+    display: none;
+}
+
+.revision-speech-option.is-active .revision-speech-toggle-check {
+    display: inline-block;
+}
+
+.revision-speech-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 120px;
+    flex: 0 0 120px;
+}
+
+.revision-sort-option:focus-visible {
+    position: relative;
+    z-index: 1;
+    outline: 2px solid #5b5cf6;
+    outline-offset: -2px;
 }
 
 .revision-table-wrapper:focus,
@@ -868,6 +933,37 @@ body.has-results .amount-result:empty {
     border: 1px solid #e7e7e3;
     border-radius: 8px;
     scrollbar-color: #a5a5ad #f1f1ef;
+}
+
+.table-wrapper thead.is-covered-by-sticky-header {
+    visibility: hidden;
+}
+
+.sticky-table-cover {
+    position: fixed;
+    z-index: 10;
+    background: #fff;
+    pointer-events: none;
+}
+
+.sticky-table-heading {
+    position: fixed;
+    z-index: 11;
+    overflow: hidden;
+    border: 1px solid #e7e7e3;
+    border-radius: 8px 8px 0 0;
+    background: #f8f8f6;
+    isolation: isolate;
+    pointer-events: none;
+}
+
+.sticky-table-heading table {
+    margin: 0;
+    background: #f8f8f6;
+}
+
+.sticky-table-heading th {
+    background: #f8f8f6;
 }
 
 .table-wrapper::-webkit-scrollbar {
@@ -1181,6 +1277,10 @@ td:not(:first-child) {
     .results-header {
         align-items: flex-start;
         flex-direction: column;
+    }
+
+    #revisionWorkActions {
+        flex-wrap: wrap;
     }
 
     .results-heading {
