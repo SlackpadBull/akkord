@@ -70,7 +70,7 @@ const RESTOCK_TO_TEN_ITEMS = [
     'Чехол утепленный Deviser 41',
     'Чехол утеплённый RockStel Delux DGB110A black',
     'Чехол утеплённый RockStel Element EGB110A Gray',
-    'Чехол утеплённый RockStel Element EGB110C RED',    
+    'Чехол утеплённый RockStel Element EGB110C RED',
     'Чехол утеплённый RockStel Element EGB110EB BK',
     // 'Ремень Fender',
     // 'Ремень Fender цветной',
@@ -136,6 +136,8 @@ const revisionSelectionTableWrapper = document.getElementById('revisionSelection
 const revisionWorkView = document.getElementById('revisionWorkView')
 const revisionSelectionActions = document.getElementById('revisionSelectionActions')
 const revisionSelectionHeaderActions = document.getElementById('revisionSelectionHeaderActions')
+const revisionContinueBtn = document.getElementById('revisionContinueBtn')
+const revisionContinueFile = document.getElementById('revisionContinueFile')
 const revisionWorkActions = document.getElementById('revisionWorkActions')
 const revisionTitle = document.getElementById('revisionTitle')
 const revisionStartBtn = document.getElementById('revisionStartBtn')
@@ -192,7 +194,14 @@ let allStockBarcodeBuffer = ''
 let allStockBarcodeBufferTimeout
 let revisionSelectionBarcodeBuffer = ''
 let revisionSelectionBarcodeBufferTimeout
+let revisionSelectionEnterSuppressionTimeout
+let suppressRevisionSelectionEnter = false
 let scanNotFoundToastTimeout
+let speechEngineReady = false
+let speechEngineWarming = false
+let pendingScannedProductSpeech = null
+let speechSequenceId = 0
+let speechSequenceTimeout
 
 function formatGroupedDigits(digits) {
     return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
@@ -232,9 +241,7 @@ amountInput.addEventListener('input', () => {
     }
     amountInput.setSelectionRange(caretPosition, caretPosition)
 
-    amountResult.textContent = digits
-        ? formatGroupedDigits(String(Math.round(Number(digits) * 0.03 + 2500)))
-        : ''
+    amountResult.textContent = digits ? formatGroupedDigits(String(Math.round(Number(digits) * 0.03 + 2500))) : ''
 })
 
 function updatePageScrollbar() {
@@ -466,7 +473,10 @@ resultsBody.addEventListener('click', event => {
 })
 document.addEventListener('keydown', event => {
     if (activeList !== 'all-stock') return
-    if (event.target instanceof HTMLElement && event.target.matches('input, textarea, select, [contenteditable="true"]')) {
+    if (
+        event.target instanceof HTMLElement &&
+        event.target.matches('input, textarea, select, [contenteditable="true"]')
+    ) {
         return
     }
 
@@ -481,6 +491,7 @@ document.addEventListener('keydown', event => {
     if (!/^\d$/.test(event.key) || event.ctrlKey || event.altKey || event.metaKey) return
 
     event.preventDefault()
+    warmUpSpeechEngine()
     allStockBarcodeBuffer += event.key
     clearTimeout(allStockBarcodeBufferTimeout)
     allStockBarcodeBufferTimeout = setTimeout(() => {
@@ -488,7 +499,11 @@ document.addEventListener('keydown', event => {
     }, 1200)
 
     if (allStockBarcodeBuffer.length === 13) {
-        scrollToAllStockMatch(allStockBarcodeBuffer)
+        const barcode = allStockBarcodeBuffer
+        if (scrollToAllStockMatch(barcode)) {
+            const product = allStockResults.find(item => normalizeBarcode(item.barcode) === barcode)
+            if (product) speakScannedProduct(product)
+        }
         allStockBarcodeBuffer = ''
         clearTimeout(allStockBarcodeBufferTimeout)
     } else if (allStockBarcodeBuffer.length > 13) {
@@ -497,21 +512,33 @@ document.addEventListener('keydown', event => {
 })
 document.addEventListener('keydown', event => {
     if (activeList !== 'revision' || revisionMode !== 'select') return
-    if (event.target instanceof HTMLElement && event.target.matches('input, textarea, select, [contenteditable="true"]')) {
+    if (
+        event.target instanceof HTMLElement &&
+        event.target.matches('input, textarea, select, [contenteditable="true"]')
+    ) {
         return
     }
 
     if (event.key === 'Enter') {
-        if (!revisionSelectionBarcodeBuffer) return
         event.preventDefault()
-        revisionSelectionBarcodeBuffer = ''
-        clearTimeout(revisionSelectionBarcodeBufferTimeout)
+        if (revisionSelectionBarcodeBuffer) {
+            revisionSelectionBarcodeBuffer = ''
+            clearTimeout(revisionSelectionBarcodeBufferTimeout)
+            return
+        }
+        if (suppressRevisionSelectionEnter) {
+            suppressRevisionSelectionEnter = false
+            clearTimeout(revisionSelectionEnterSuppressionTimeout)
+            return
+        }
+        revisionStartBtn.click()
         return
     }
 
     if (!/^\d$/.test(event.key) || event.ctrlKey || event.altKey || event.metaKey) return
 
     event.preventDefault()
+    warmUpSpeechEngine()
     revisionSelectionBarcodeBuffer += event.key
     clearTimeout(revisionSelectionBarcodeBufferTimeout)
     revisionSelectionBarcodeBufferTimeout = setTimeout(() => {
@@ -519,9 +546,18 @@ document.addEventListener('keydown', event => {
     }, 1200)
 
     if (revisionSelectionBarcodeBuffer.length === 13) {
-        scrollToRevisionSelectionMatch(revisionSelectionBarcodeBuffer)
+        const barcode = revisionSelectionBarcodeBuffer
+        if (scrollToRevisionSelectionMatch(barcode)) {
+            const product = revisionResults.find(item => normalizeBarcode(item.barcode) === barcode)
+            if (product) speakScannedProduct(product)
+        }
         revisionSelectionBarcodeBuffer = ''
         clearTimeout(revisionSelectionBarcodeBufferTimeout)
+        suppressRevisionSelectionEnter = true
+        clearTimeout(revisionSelectionEnterSuppressionTimeout)
+        revisionSelectionEnterSuppressionTimeout = setTimeout(() => {
+            suppressRevisionSelectionEnter = false
+        }, 1200)
     } else if (revisionSelectionBarcodeBuffer.length > 13) {
         revisionSelectionBarcodeBuffer = ''
     }
@@ -529,9 +565,7 @@ document.addEventListener('keydown', event => {
 document.addEventListener('click', () => {
     resultsBody.querySelectorAll('.all-stock-match').forEach(row => row.classList.remove('all-stock-match'))
     revisionBody.querySelectorAll('.all-stock-match').forEach(row => row.classList.remove('all-stock-match'))
-    revisionSelectionBody
-        .querySelectorAll('.all-stock-match')
-        .forEach(row => row.classList.remove('all-stock-match'))
+    revisionSelectionBody.querySelectorAll('.all-stock-match').forEach(row => row.classList.remove('all-stock-match'))
     selectedRevisionBarcode = ''
     revisionSelectionMatchBarcode = ''
     allStockBarcodeBuffer = ''
@@ -591,12 +625,106 @@ revisionTab.addEventListener('click', () => selectResultsTab('revision'))
 revisionSelectAllBtn.addEventListener('click', () => {
     const products = [...revisionResults]
     const allSelected =
-        products.length > 0 && products.every(product => selectedRevisionBarcodes.has(normalizeBarcode(product.barcode)))
+        products.length > 0 &&
+        products.every(product => selectedRevisionBarcodes.has(normalizeBarcode(product.barcode)))
     selectedRevisionBarcodes = allSelected
         ? new Set()
         : new Set(products.map(product => normalizeBarcode(product.barcode)))
     revisionSelectionAnchor = ''
     renderRevisionSelectionTable()
+})
+revisionContinueBtn.addEventListener('click', () => revisionContinueFile.click())
+revisionContinueFile.addEventListener('change', async () => {
+    const file = revisionContinueFile.files[0]
+    revisionContinueFile.value = ''
+    if (!file) return
+
+    try {
+        const buffer = await file.arrayBuffer()
+        const resumeWorkbook = XLSX.read(buffer, { type: 'array', cellText: true, cellDates: false })
+        const sheetName = resumeWorkbook.SheetNames[0]
+        if (!sheetName) throw new Error('В файле нет листов.')
+
+        const rows = XLSX.utils.sheet_to_json(resumeWorkbook.Sheets[sheetName], {
+            header: 1,
+            defval: '',
+            raw: false,
+        })
+        const headers = rows[0]?.map(value => normalizeText(value).toLocaleLowerCase('ru')) ?? []
+        const columns = {
+            name: headers.indexOf('название'),
+            storeStock: headers.indexOf('ак'),
+            price: headers.indexOf('цена'),
+            barcode: headers.indexOf('штрихкод'),
+            factQuantity: headers.indexOf('факт'),
+        }
+        if (Object.values(columns).some(index => index < 0)) {
+            throw new Error('Не найдены обязательные столбцы файла ревизии.')
+        }
+
+        const scannedProducts = []
+        const scannedBarcodes = new Set()
+        let revisionFileProductCount = 0
+        for (const [index, row] of rows.slice(1).entries()) {
+            const barcode = normalizeBarcode(row[columns.barcode])
+            if (!barcode) continue
+
+            revisionFileProductCount++
+            const name = normalizeText(row[columns.name])
+            const storeStock = parseStock(row[columns.storeStock])
+            const factValue = row[columns.factQuantity]
+            const factQuantity = parseStock(factValue)
+            if (!name || storeStock === null || (String(factValue).trim() && factQuantity === null)) {
+                throw new Error(`Некорректные данные ревизии в строке ${index + 2}.`)
+            }
+            if (factQuantity === null) continue
+
+            const currentProduct = allStockResults.find(item => normalizeBarcode(item.barcode) === barcode)
+            scannedBarcodes.add(barcode)
+            scannedProducts.push({
+                ...(currentProduct ?? {}),
+                name,
+                barcode,
+                storeStock,
+                centralStock: currentProduct?.centralStock ?? 0,
+                salePrice: normalizeText(row[columns.price]),
+                factQuantity: String(factQuantity),
+                isScanned: true,
+                zeroFactDecrementCount: 0,
+            })
+        }
+        if (revisionFileProductCount === 0) throw new Error('В файле ревизии нет товаров.')
+
+        const unscannedInventoryProducts = allStockResults
+            .filter(
+                product =>
+                    (parseStock(product.storeStock) ?? 0) > 0 &&
+                    !scannedBarcodes.has(normalizeBarcode(product.barcode)),
+            )
+            .map(product => ({
+                ...product,
+                factQuantity: '',
+                isScanned: false,
+                zeroFactDecrementCount: 0,
+            }))
+        revisionResults = [...scannedProducts, ...unscannedInventoryProducts]
+        selectedRevisionBarcodes = new Set(revisionResults.map(product => normalizeBarcode(product.barcode)))
+        revisionSelectionAnchor = ''
+        revisionMode = 'work'
+        selectedRevisionBarcode = ''
+        revisionRepeatHintBarcode = ''
+        revisionSortMode = 'default'
+        revisionSort.value = revisionSortMode
+        revisionMessage.textContent = `Ревизия загружена из файла «${file.name}».`
+        revisionMessage.classList.remove('is-error', 'is-warning')
+        activeList = 'revision'
+        renderResults()
+        revisionTableWrapper.focus({ preventScroll: true })
+    } catch (error) {
+        revisionMessage.textContent = `Не удалось продолжить ревизию: ${error.message}`
+        revisionMessage.classList.remove('is-warning')
+        revisionMessage.classList.add('is-error')
+    }
 })
 revisionStartBtn.addEventListener('click', () => {
     if (selectedRevisionBarcodes.size === 0) return
@@ -667,6 +795,7 @@ revisionTableWrapper.addEventListener('keydown', event => {
     if (event.key.length !== 1 || event.ctrlKey || event.altKey || event.metaKey) return
 
     event.preventDefault()
+    if (/^\d$/.test(event.key)) warmUpSpeechEngine()
     revisionBarcodeBuffer += event.key
     clearTimeout(revisionBarcodeBufferTimeout)
     revisionBarcodeBufferTimeout = setTimeout(() => {
@@ -988,19 +1117,13 @@ function analyzeStock() {
         const useRestockToTenRule = isRestockToTenItem(product.name)
         const hasStoreStockAtDifferentPrice = Array.from(products.values()).some(
             candidate =>
-                candidate.barcode === product.barcode &&
-                candidate.storeStock > 0 &&
-                candidate.price !== product.price,
+                candidate.barcode === product.barcode && candidate.storeStock > 0 && candidate.price !== product.price,
         )
         const shouldRestock = useRestockToTenRule
             ? product.storeStock < RESTOCK_TO_TEN_MINIMUM
             : product.storeStock > 0 && product.storeStock < 3
 
-        if (
-            shouldRestock &&
-            product.centralStock > 0 &&
-            (product.storeStock > 0 || !hasStoreStockAtDifferentPrice)
-        ) {
+        if (shouldRestock && product.centralStock > 0 && (product.storeStock > 0 || !hasStoreStockAtDifferentPrice)) {
             const targetStoreStock = useRestockToTenRule ? RESTOCK_TO_TEN_TARGET : 3
             const restockProduct = {
                 name: product.name,
@@ -1361,9 +1484,7 @@ function renderResults() {
     exportBtn.disabled = activeResults.length === 0
     exportBtn.hidden = !isAllStockList || isSelectingAllStockForExport
     allStockSelectiveExportLink.hidden = !isAllStockList
-    allStockSelectiveExportLink.textContent = isSelectingAllStockForExport
-        ? 'Все товары'
-        : 'Выборочный экспорт'
+    allStockSelectiveExportLink.textContent = isSelectingAllStockForExport ? 'Все товары' : 'Выборочный экспорт'
     cancelSelectiveExportBtn.hidden = !isAllStockList || !isSelectingAllStockForExport
     selectiveExportBtn.hidden = !isAllStockList || !isSelectingAllStockForExport
     selectiveExportBtn.disabled = selectedAllStockBarcodes.size === 0
@@ -1372,21 +1493,15 @@ function renderResults() {
 
 function updateBarcodeSelection(products, selection, anchorBarcode, selectedBarcode, extendRange) {
     const sortedProducts = [...products].sort(compareProductsByName)
-    const selectedIndex = sortedProducts.findIndex(
-        product => normalizeBarcode(product.barcode) === selectedBarcode,
-    )
+    const selectedIndex = sortedProducts.findIndex(product => normalizeBarcode(product.barcode) === selectedBarcode)
     if (selectedIndex === -1) return anchorBarcode
 
     if (extendRange && anchorBarcode) {
-        const anchorIndex = sortedProducts.findIndex(
-            product => normalizeBarcode(product.barcode) === anchorBarcode,
-        )
+        const anchorIndex = sortedProducts.findIndex(product => normalizeBarcode(product.barcode) === anchorBarcode)
         if (anchorIndex !== -1) {
             const start = Math.min(anchorIndex, selectedIndex)
             const end = Math.max(anchorIndex, selectedIndex)
-            const range = sortedProducts
-                .slice(start, end + 1)
-                .map(product => normalizeBarcode(product.barcode))
+            const range = sortedProducts.slice(start, end + 1).map(product => normalizeBarcode(product.barcode))
             const shouldDeselect = range.every(barcode => selection.has(barcode))
             for (let index = start; index <= end; index++) {
                 const barcode = normalizeBarcode(sortedProducts[index].barcode)
@@ -1559,6 +1674,168 @@ function hideScanNotFoundToast() {
     scanNotFoundToast.hidden = true
 }
 
+function speakScannedProduct(product) {
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return
+
+    if (!speechEngineReady) {
+        pendingScannedProductSpeech = product
+        warmUpSpeechEngine()
+        return
+    }
+
+    window.speechSynthesis.cancel()
+    clearTimeout(speechSequenceTimeout)
+    const sequenceId = ++speechSequenceId
+    const quantity = parseStock(product.storeStock) ?? 0
+    const price = parsePrice(product.salePrice ?? product.price ?? '')
+    const phrases = [
+        `${numberToRussianWords(quantity)}`,
+        product.name,
+        price === null ? formatPrice(product.salePrice ?? product.price ?? '') : formatTengePrice(price),
+    ]
+
+    const speakPhrase = index => {
+        if (sequenceId !== speechSequenceId || index >= phrases.length) return
+        const utterance = new SpeechSynthesisUtterance(phrases[index])
+        utterance.lang = 'ru-RU'
+        utterance.rate = index === 0 ? 3 : 6
+        utterance.onend = () => {
+            if (sequenceId !== speechSequenceId) return
+            speechSequenceTimeout = setTimeout(() => speakPhrase(index + 1), 0)
+        }
+        utterance.onerror = () => {
+            if (sequenceId === speechSequenceId) clearTimeout(speechSequenceTimeout)
+        }
+        window.speechSynthesis.speak(utterance)
+    }
+
+    speakPhrase(0)
+}
+
+function formatTengePrice(price) {
+    const totalTiyn = Math.round(Math.abs(price) * 100)
+    const tenge = Math.floor(totalTiyn / 100)
+    const tiyn = totalTiyn % 100
+    const sign = price < 0 ? 'минус ' : ''
+    const tengeText = `${numberToRussianWords(tenge)} теньге`
+    if (tiyn === 0) return `${sign}${tengeText}`
+
+    return `${sign}${tengeText} ${numberToRussianWords(tiyn)} тиын`
+}
+
+function numberToRussianWords(value) {
+    const number = Math.floor(Math.abs(value))
+    if (number === 0) return 'ноль'
+    if (number >= 1e15) return String(number)
+
+    const units = ['ноль', 'один', 'два', 'три', 'четыре', 'пять', 'шесть', 'семь', 'восемь', 'девять']
+    const feminineUnits = ['ноль', 'одна', 'две', 'три', 'четыре', 'пять', 'шесть', 'семь', 'восемь', 'девять']
+    const teens = [
+        'десять',
+        'одиннадцать',
+        'двенадцать',
+        'тринадцать',
+        'четырнадцать',
+        'пятнадцать',
+        'шестнадцать',
+        'семнадцать',
+        'восемнадцать',
+        'девятнадцать',
+    ]
+    const tens = [
+        '',
+        '',
+        'двадцать',
+        'тридцать',
+        'сорок',
+        'пятьдесят',
+        'шестьдесят',
+        'семьдесят',
+        'восемьдесят',
+        'девяносто',
+    ]
+    const hundreds = [
+        '',
+        'сто',
+        'двести',
+        'триста',
+        'четыреста',
+        'пятьсот',
+        'шестьсот',
+        'семьсот',
+        'восемьсот',
+        'девятьсот',
+    ]
+    const scales = [
+        null,
+        { forms: ['тысяча', 'тысячи', 'тысяч'], feminine: true },
+        { forms: ['миллион', 'миллиона', 'миллионов'] },
+        { forms: ['миллиард', 'миллиарда', 'миллиардов'] },
+        { forms: ['триллион', 'триллиона', 'триллионов'] },
+    ]
+    const parts = []
+    let remaining = number
+    let scaleIndex = 0
+
+    while (remaining > 0) {
+        const group = remaining % 1000
+        if (group > 0) {
+            const words = []
+            const hundred = Math.floor(group / 100)
+            const tenAndUnits = group % 100
+            const ten = Math.floor(tenAndUnits / 10)
+            const unit = tenAndUnits % 10
+            if (hundred) words.push(hundreds[hundred])
+            if (ten === 1) {
+                words.push(teens[unit])
+            } else {
+                if (ten) words.push(tens[ten])
+                if (unit) words.push((scales[scaleIndex]?.feminine ? feminineUnits : units)[unit])
+            }
+            if (scaleIndex > 0) {
+                words.push(getRussianNounForm(group, scales[scaleIndex].forms))
+            }
+            parts.unshift(...words)
+        }
+        remaining = Math.floor(remaining / 1000)
+        scaleIndex++
+    }
+    return parts.join(' ')
+}
+
+function getRussianNounForm(value, forms) {
+    const lastTwoDigits = Math.abs(Math.trunc(value)) % 100
+    const lastDigit = lastTwoDigits % 10
+    if (lastTwoDigits >= 11 && lastTwoDigits <= 14) return forms[2]
+    if (lastDigit === 1) return forms[0]
+    if (lastDigit >= 2 && lastDigit <= 4) return forms[1]
+    return forms[2]
+}
+
+function warmUpSpeechEngine() {
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return
+    if (speechEngineReady || speechEngineWarming) return
+
+    window.speechSynthesis.getVoices()
+    speechEngineWarming = true
+    const warmup = new SpeechSynthesisUtterance('а')
+    warmup.lang = 'ru-RU'
+    warmup.rate = 3
+    warmup.volume = 0
+    const finishWarmup = () => {
+        speechEngineWarming = false
+        speechEngineReady = true
+        if (pendingScannedProductSpeech) {
+            const product = pendingScannedProductSpeech
+            pendingScannedProductSpeech = null
+            speakScannedProduct(product)
+        }
+    }
+    warmup.onend = finishWarmup
+    warmup.onerror = finishWarmup
+    window.speechSynthesis.speak(warmup)
+}
+
 function getTransferItems() {
     const seen = new Set()
     return [...results, ...stopResults, ...restockResults, ...allStockResults]
@@ -1607,6 +1884,7 @@ function scanRevisionBarcode(value) {
         return
     }
 
+    speakScannedProduct(product)
     markRevisionProductScanned(product, true)
 }
 
@@ -1640,8 +1918,7 @@ function renderRevisionTable() {
 
         const nameCell = addCell(row, '')
         if (product.isScanned) {
-            const isDifferent =
-                (parseStock(product.factQuantity) ?? 0) !== (parseStock(product.storeStock) ?? 0)
+            const isDifferent = (parseStock(product.factQuantity) ?? 0) !== (parseStock(product.storeStock) ?? 0)
             const statusIcon = document.createElement('span')
             statusIcon.className = `revision-status-icon ${isDifferent ? 'is-different' : 'is-checked'}`
             statusIcon.textContent = isDifferent ? '!' : '✓'
@@ -1686,8 +1963,7 @@ function renderRevisionSelectionTable() {
         const previousIsSelected =
             index > 0 && selectedRevisionBarcodes.has(normalizeBarcode(products[index - 1].barcode))
         const nextIsSelected =
-            index < products.length - 1 &&
-            selectedRevisionBarcodes.has(normalizeBarcode(products[index + 1].barcode))
+            index < products.length - 1 && selectedRevisionBarcodes.has(normalizeBarcode(products[index + 1].barcode))
         const row = document.createElement('tr')
         row.dataset.barcode = barcode
         row.classList.toggle('all-stock-match', barcode === revisionSelectionMatchBarcode)
@@ -1786,15 +2062,11 @@ function addRevisionFactCell(row, product) {
         button.type = 'button'
         button.className = 'transfer-quantity-button'
         button.textContent = label
-        button.disabled = !product.isScanned && delta < 0
         button.setAttribute('aria-label', `${accessibleLabel}: ${product.name}`)
         button.addEventListener('click', () => {
             if (!product.isScanned && delta > 0) {
                 markRevisionProductScanned(product)
-                Array.from(revisionBody.rows)
-                    .find(row => row.dataset.barcode === normalizeBarcode(product.barcode))
-                    ?.querySelector('input')
-                    ?.focus({ preventScroll: true })
+                revisionTableWrapper.focus({ preventScroll: true })
                 return
             }
             const currentQuantity = parseStock(factInput.value) ?? 0
@@ -1804,6 +2076,7 @@ function addRevisionFactCell(row, product) {
                     product.isScanned = false
                     product.factQuantity = ''
                     product.zeroFactDecrementCount = 0
+                    revisionMessage.textContent = ''
                     if (selectedRevisionBarcode === normalizeBarcode(product.barcode)) {
                         selectedRevisionBarcode = ''
                         revisionRepeatHintBarcode = ''
@@ -1824,11 +2097,7 @@ function addRevisionFactCell(row, product) {
         return button
     }
 
-    controls.append(
-        factInput,
-        createButton('−', -1, 'Уменьшить факт'),
-        createButton('+', 1, 'Увеличить факт'),
-    )
+    controls.append(factInput, createButton('−', -1, 'Уменьшить факт'), createButton('+', 1, 'Увеличить факт'))
     cell.appendChild(controls)
     row.appendChild(cell)
 }
@@ -1988,13 +2257,7 @@ function selectResultsTab(tab) {
     revisionTab.setAttribute('aria-selected', String(isRevisionList))
     resultsPanel.setAttribute(
         'aria-labelledby',
-        isRevisionList
-            ? 'revisionTab'
-            : isCentralList
-              ? 'centralTab'
-              : isRestockList
-                ? 'restockTab'
-                : 'allStockTab',
+        isRevisionList ? 'revisionTab' : isCentralList ? 'centralTab' : isRestockList ? 'restockTab' : 'allStockTab',
     )
 
     renderResults()
