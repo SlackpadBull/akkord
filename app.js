@@ -2818,7 +2818,7 @@ function printTransferResults(position, date, isPreview = false) {
                 JsBarcode(svg, code, {
                   format,
                   displayValue: false,
-                                    width: 0.6435,
+                                    width: 0.7722,
                   height: 16.8,
                   margin: 0,
                   background: '#fff',
