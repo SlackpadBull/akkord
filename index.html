@@ -122,13 +122,21 @@
                         <div class="all-stock-actions">
                             <button id="exportBtn" class="secondary-btn" disabled hidden>Экспорт в Excel</button>
                             <button id="cancelSelectiveExportBtn" class="secondary-btn" hidden>Отмена</button>
-                            <button id="selectiveExportBtn" class="secondary-btn selection-action-button" disabled hidden>
+                            <button
+                                id="selectiveExportBtn"
+                                class="secondary-btn selection-action-button"
+                                disabled
+                                hidden>
                                 Экспорт выбранного
                             </button>
                         </div>
                     </div>
 
-                    <div id="allStockTableWrapper" class="table-wrapper" tabindex="0" aria-label="Таблица всех остатков">
+                    <div
+                        id="allStockTableWrapper"
+                        class="table-wrapper"
+                        tabindex="0"
+                        aria-label="Таблица всех остатков">
                         <table>
                             <thead>
                                 <tr id="resultsHeadings"></tr>
@@ -194,6 +202,72 @@
                     <div class="results-header">
                         <div class="results-heading">
                             <h2 id="revisionTitle">Выбор товаров на ревизию</h2>
+                            <div
+                                id="revisionCategoryChips"
+                                class="revision-category-chips"
+                                role="group"
+                                aria-label="Быстрый выбор товаров">
+                                <div class="revision-category-chip" data-category="cases">
+                                    <button type="button" class="revision-category-action" aria-pressed="false">
+                                        <span class="revision-category-check" aria-hidden="true">✓</span>
+                                        <span>Чехлы</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="revision-category-scroll"
+                                        aria-label="Прокрутить к Чехлам"
+                                        title="Прокрутить к Чехлам">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M12 5v14M18 13l-6 6-6-6" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="revision-category-chip" data-category="strings">
+                                    <button type="button" class="revision-category-action" aria-pressed="false">
+                                        <span class="revision-category-check" aria-hidden="true">✓</span>
+                                        <span>Струны</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="revision-category-scroll"
+                                        aria-label="Прокрутить к Струнам"
+                                        title="Прокрутить к Струнам">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M12 5v14M18 13l-6 6-6-6" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="revision-category-chip" data-category="extras">
+                                    <button type="button" class="revision-category-action" aria-pressed="false">
+                                        <span class="revision-category-check" aria-hidden="true">✓</span>
+                                        <span>Допы</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="revision-category-scroll"
+                                        aria-label="Прокрутить к Допам"
+                                        title="Прокрутить к Допам">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M12 5v14M18 13l-6 6-6-6" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="revision-category-chip" data-category="cables">
+                                    <button type="button" class="revision-category-action" aria-pressed="false">
+                                        <span class="revision-category-check" aria-hidden="true">✓</span>
+                                        <span>Кабели</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="revision-category-scroll"
+                                        aria-label="Прокрутить к Кабелям"
+                                        title="Прокрутить к Кабелям">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M12 5v14M18 13l-6 6-6-6" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
                             <button id="revisionChooseBtn" class="text-link revision-choose-link" hidden>
                                 ← Выбор товаров
                             </button>
@@ -214,7 +288,11 @@
                         <div id="revisionWorkActions" class="revision-actions" hidden>
                             <div class="revision-settings-group">
                                 <span class="revision-settings-label">Озвучка</span>
-                                <div id="revisionSpeechSettings" class="revision-sort" role="group" aria-label="Озвучка">
+                                <div
+                                    id="revisionSpeechSettings"
+                                    class="revision-sort"
+                                    role="group"
+                                    aria-label="Озвучка">
                                     <button
                                         type="button"
                                         class="revision-sort-option revision-speech-option is-active"
@@ -241,13 +319,25 @@
                             <div class="revision-settings-group">
                                 <span class="revision-settings-label">Сортировка</span>
                                 <div id="revisionSort" class="revision-sort" role="group" aria-label="Сортировка">
-                                    <button type="button" class="revision-sort-option is-active" data-sort="default" aria-pressed="true">
+                                    <button
+                                        type="button"
+                                        class="revision-sort-option is-active"
+                                        data-sort="default"
+                                        aria-pressed="true">
                                         По умолчанию
                                     </button>
-                                    <button type="button" class="revision-sort-option" data-sort="unscanned" aria-pressed="false">
+                                    <button
+                                        type="button"
+                                        class="revision-sort-option"
+                                        data-sort="unscanned"
+                                        aria-pressed="false">
                                         Не отсканировано
                                     </button>
-                                    <button type="button" class="revision-sort-option" data-sort="different" aria-pressed="false">
+                                    <button
+                                        type="button"
+                                        class="revision-sort-option"
+                                        data-sort="different"
+                                        aria-pressed="false">
                                         Отличается
                                     </button>
                                 </div>
@@ -281,20 +371,24 @@
                     </div>
 
                     <div id="revisionWorkView" hidden>
-                        <div id="revisionTableWrapper" class="table-wrapper revision-table-wrapper" tabindex="0" aria-label="Таблица ревизии. Просканируйте товар">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Название</th>
-                                    <th class="count-column">Ак</th>
-                                    <th class="central-stock-column">ЦС</th>
-                                    <th class="price-column">Цена</th>
-                                    <th class="barcode-column">Штрихкод</th>
-                                    <th class="same-width-column">Факт</th>
-                                </tr>
-                            </thead>
-                            <tbody id="revisionBody"></tbody>
-                        </table>
+                        <div
+                            id="revisionTableWrapper"
+                            class="table-wrapper revision-table-wrapper"
+                            tabindex="0"
+                            aria-label="Таблица ревизии. Просканируйте товар">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Название</th>
+                                        <th class="count-column">Ак</th>
+                                        <th class="central-stock-column">ЦС</th>
+                                        <th class="price-column">Цена</th>
+                                        <th class="barcode-column">Штрихкод</th>
+                                        <th class="same-width-column">Факт</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="revisionBody"></tbody>
+                            </table>
                         </div>
                         <p id="revisionEmptyMessage" class="empty-message">Выберите товары для ревизии.</p>
                     </div>
@@ -307,11 +401,28 @@
                             <button class="print-position-cancel" type="submit">Отмена</button>
                         </form>
                     </div>
-                    <div id="transferPrintDate" class="print-date-options" role="radiogroup" aria-label="Дата накладной">
-                        <button type="button" class="print-date-option" role="radio" aria-checked="false" tabindex="-1" data-print-date="today">
+                    <div
+                        id="transferPrintDate"
+                        class="print-date-options"
+                        role="radiogroup"
+                        aria-label="Дата накладной">
+                        <button
+                            type="button"
+                            class="print-date-option"
+                            role="radio"
+                            aria-checked="false"
+                            tabindex="-1"
+                            data-print-date="today">
                             На сегодня
                         </button>
-                        <button type="button" class="print-date-option is-selected" role="radio" aria-checked="true" aria-disabled="true" tabindex="0" data-print-date="tomorrow">
+                        <button
+                            type="button"
+                            class="print-date-option is-selected"
+                            role="radio"
+                            aria-checked="true"
+                            aria-disabled="true"
+                            tabindex="0"
+                            data-print-date="tomorrow">
                             На завтра
                         </button>
                     </div>
@@ -341,7 +452,17 @@
             </section>
         </main>
 
-        <div id="pageScrollbar" class="page-scrollbar" role="scrollbar" aria-label="Прокрутка страницы" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0" hidden>
+        <div
+            id="pageScrollbar"
+            class="page-scrollbar"
+            role="scrollbar"
+            aria-label="Прокрутка страницы"
+            aria-orientation="vertical"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            tabindex="0"
+            hidden>
             <div class="page-scrollbar-thumb"></div>
         </div>
 

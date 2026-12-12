@@ -133,6 +133,7 @@ const revisionBody = document.getElementById('revisionBody')
 const revisionSelectionBody = document.getElementById('revisionSelectionBody')
 const revisionSelectionView = document.getElementById('revisionSelectionView')
 const revisionSelectionTableWrapper = document.getElementById('revisionSelectionTableWrapper')
+const revisionCategoryChips = document.getElementById('revisionCategoryChips')
 const revisionWorkView = document.getElementById('revisionWorkView')
 const revisionSelectionActions = document.getElementById('revisionSelectionActions')
 const revisionSelectionHeaderActions = document.getElementById('revisionSelectionHeaderActions')
@@ -487,6 +488,7 @@ fileInput.addEventListener('change', async () => {
     revisionSelectionBarcodeBuffer = ''
     clearTimeout(revisionSelectionBarcodeBufferTimeout)
     revisionMode = 'select'
+    if (revisionCategoryChips) revisionCategoryChips.hidden = false
     selectedRevisionBarcode = ''
     revisionRepeatHintBarcode = ''
     revisionSortMode = 'default'
@@ -836,6 +838,7 @@ revisionContinueFile.addEventListener('change', async () => {
         selectedRevisionBarcodes = new Set(revisionResults.map(product => normalizeBarcode(product.barcode)))
         revisionSelectionAnchor = ''
         revisionMode = 'work'
+        revisionCategoryChips.hidden = true
         selectedRevisionBarcode = ''
         revisionRepeatHintBarcode = ''
         revisionSortMode = 'default'
@@ -854,6 +857,7 @@ revisionStartBtn.addEventListener('click', () => {
     if (selectedRevisionBarcodes.size === 0) return
     revisionMode = 'work'
     revisionTitle.textContent = 'Ревизия'
+    revisionCategoryChips.hidden = true
     revisionSelectionView.hidden = true
     revisionWorkView.hidden = false
     revisionSelectionActions.hidden = true
@@ -867,6 +871,7 @@ revisionStartBtn.addEventListener('click', () => {
 revisionChooseBtn.addEventListener('click', () => {
     revisionMode = 'select'
     revisionTitle.textContent = 'Выбор товаров на ревизию'
+    revisionCategoryChips.hidden = false
     revisionSelectionView.hidden = false
     revisionWorkView.hidden = true
     revisionSelectionActions.hidden = false
@@ -2135,6 +2140,73 @@ function getSelectedRevisionResults() {
     return revisionResults.filter(product => selectedRevisionBarcodes.has(normalizeBarcode(product.barcode)))
 }
 
+const REVISION_CATEGORY_PREFIXES = {
+    cases: ['чехол'],
+    strings: ['струн'],
+    extras: ['рем', 'тюнер', 'увлажнител', 'каподастр'],
+    cables: ['кабель'],
+}
+
+function getRevisionCategoryProducts(category) {
+    const prefixes = REVISION_CATEGORY_PREFIXES[category] ?? []
+    return revisionResults.filter(product => {
+        const name = normalizeText(product.name).trim().toLocaleLowerCase('ru')
+        if (category === 'strings') return /^струны(?:\s|$)/u.test(name)
+        return prefixes.some(prefix => name.startsWith(prefix))
+    })
+}
+
+function updateRevisionCategoryChips() {
+    if (!revisionCategoryChips) return
+
+    revisionCategoryChips.querySelectorAll('[data-category]').forEach(chip => {
+        const products = getRevisionCategoryProducts(chip.dataset.category)
+        const isComplete =
+            products.length > 0 &&
+            products.every(product => selectedRevisionBarcodes.has(normalizeBarcode(product.barcode)))
+        chip.classList.toggle('is-active', isComplete)
+        chip.querySelector('.revision-category-action')?.setAttribute('aria-pressed', String(isComplete))
+    })
+}
+
+revisionCategoryChips?.addEventListener('click', event => {
+    const scrollButton = event.target.closest('.revision-category-scroll')
+    if (scrollButton) {
+        const chip = scrollButton.closest('[data-category]')
+        if (!chip) return
+
+        const products = getRevisionCategoryProducts(chip.dataset.category)
+        if (products.length === 0) return
+
+        const firstProduct = [...products].sort(compareProductsByName)[0]
+        const firstRow = Array.from(revisionSelectionBody.rows).find(
+            row => row.dataset.barcode === normalizeBarcode(firstProduct.barcode),
+        )
+        firstRow?.scrollIntoView({ block: 'center', inline: 'nearest' })
+        return
+    }
+
+    const action = event.target.closest('.revision-category-action')
+    const chip = action?.closest('[data-category]')
+    if (!chip || !revisionCategoryChips.contains(chip)) return
+
+    const products = getRevisionCategoryProducts(chip.dataset.category)
+    if (products.length === 0) return
+
+    const isComplete =
+        action.getAttribute('aria-pressed') === 'true' ||
+        products.every(product => selectedRevisionBarcodes.has(normalizeBarcode(product.barcode)))
+
+    if (isComplete) {
+        products.forEach(product => selectedRevisionBarcodes.delete(normalizeBarcode(product.barcode)))
+    } else {
+        products.forEach(product => selectedRevisionBarcodes.add(normalizeBarcode(product.barcode)))
+    }
+
+    revisionSelectionAnchor = ''
+    renderRevisionSelectionTable()
+})
+
 function renderRevisionSelectionTable() {
     const products = [...revisionResults].sort(compareProductsByName)
     revisionSelectionBody.replaceChildren()
@@ -2180,6 +2252,7 @@ function renderRevisionSelectionTable() {
     revisionSelectAllBtn.setAttribute('aria-pressed', String(allProductsSelected))
     revisionSelectionEmptyMessage.hidden = products.length !== 0
     revisionTab.textContent = 'Ревизия'
+    updateRevisionCategoryChips()
 }
 
 function getSortedRevisionResults() {
@@ -2443,6 +2516,7 @@ function selectResultsTab(tab) {
         isRevisionList ? 'revisionTab' : isCentralList ? 'centralTab' : isRestockList ? 'restockTab' : 'allStockTab',
     )
 
+    if (revisionCategoryChips) revisionCategoryChips.hidden = !(isRevisionList && revisionMode === 'select')
     renderResults()
     if (isRevisionList && revisionMode === 'select') revisionSelectionTableWrapper.focus({ preventScroll: true })
     if (isRevisionList && revisionMode === 'work') revisionTableWrapper.focus({ preventScroll: true })
