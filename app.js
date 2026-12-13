@@ -2796,13 +2796,22 @@ function printTransferResults(position, date, isPreview = false) {
           table {
             width: 100%;
             border-collapse: collapse;
-            table-layout: fixed;
+            table-layout: auto;
             text-align: left;
           }
-          th:nth-child(1), td:nth-child(1) { width: 76%; }
-          th:nth-child(2), td:nth-child(2) { width: 10%; }
-          th:nth-child(3), td:nth-child(3) { width: 3%; }
-          th:nth-child(4), td:nth-child(4) { width: 11%; }
+          th:nth-child(1), td:nth-child(1) { width: auto; }
+          th:nth-child(2), td:nth-child(2) {
+            width: 1%;
+            white-space: nowrap;
+          }
+          th:nth-child(3), td:nth-child(3) {
+            width: 1%;
+            white-space: nowrap;
+          }
+          th:nth-child(4), td:nth-child(4) {
+            width: 13%;
+            white-space: nowrap;
+          }
           th, td {
                         padding: 1.5px 4px;
             border: 1px solid #999;
