@@ -204,7 +204,17 @@ let speechEngineWarming = false
 let pendingScannedProductSpeech = null
 let speechSequenceId = 0
 let speechSequenceTimeout
-let speechFields = { quantity: true, name: true, price: true }
+let speechFields = { quantity: true, name: false, price: false }
+
+function resetRevisionSpeechFields() {
+    speechFields = { quantity: true, name: false, price: false }
+    revisionSpeechSettings.querySelectorAll('[data-speech-field]').forEach(option => {
+        const field = option.dataset.speechField
+        const isActive = speechFields[field]
+        option.classList.toggle('is-active', isActive)
+        option.setAttribute('aria-pressed', String(isActive))
+    })
+}
 
 function formatGroupedDigits(digits) {
     return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
@@ -838,6 +848,7 @@ revisionContinueFile.addEventListener('change', async () => {
         selectedRevisionBarcodes = new Set(revisionResults.map(product => normalizeBarcode(product.barcode)))
         revisionSelectionAnchor = ''
         revisionMode = 'work'
+        resetRevisionSpeechFields()
         revisionCategoryChips.hidden = true
         selectedRevisionBarcode = ''
         revisionRepeatHintBarcode = ''
@@ -856,6 +867,7 @@ revisionContinueFile.addEventListener('change', async () => {
 revisionStartBtn.addEventListener('click', () => {
     if (selectedRevisionBarcodes.size === 0) return
     revisionMode = 'work'
+    resetRevisionSpeechFields()
     revisionTitle.textContent = 'Ревизия'
     revisionCategoryChips.hidden = true
     revisionSelectionView.hidden = true
@@ -2787,10 +2799,10 @@ function printTransferResults(position, date, isPreview = false) {
             table-layout: fixed;
             text-align: left;
           }
-          th:nth-child(1), td:nth-child(1) { width: 78%; }
+          th:nth-child(1), td:nth-child(1) { width: 76%; }
           th:nth-child(2), td:nth-child(2) { width: 10%; }
-          th:nth-child(3), td:nth-child(3) { width: 4%; }
-          th:nth-child(4), td:nth-child(4) { width: 8%; }
+          th:nth-child(3), td:nth-child(3) { width: 3%; }
+          th:nth-child(4), td:nth-child(4) { width: 11%; }
           th, td {
                         padding: 1.5px 4px;
             border: 1px solid #999;
@@ -2866,8 +2878,14 @@ function printTransferResults(position, date, isPreview = false) {
           .qty-cell {
             text-align: left;
           }
-                    .accord-price-cell { text-align: right; }
+                    .accord-price-cell {
+                        position: relative;
+                        text-align: right;
+                    }
                     .print-item-total {
+                        position: absolute;
+                        right: 4px;
+                        bottom: 1.5px;
                         display: block;
                     }
                     .price-cell,
